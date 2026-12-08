@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visa Tools — THE VISA FILES</title>
+<meta name="description" content="Шесть калькуляторов для работы визового специалиста.">
+<style>
+:root{color-scheme:light;--ink:#28221f;--red:#81263c;--paper:#f8f4eb;--line:#c8bfb1}*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif}
+header,main,footer{max-width:1120px;margin:auto;padding:20px clamp(16px,4vw,48px)}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--ink)}
+header b,h1,h2{font-family:Georgia,serif}header b{letter-spacing:-.04em;font-size:23px}
+header span,footer{font-size:13px}h1{font-size:clamp(54px,9vw,100px);letter-spacing:-.07em;line-height:1;margin:24px 0 6px}
+.intro{margin:0 0 26px;color:#62564f}.layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:30px}
+nav{display:flex;flex-direction:column;align-self:start;border-top:2px solid var(--ink)}
+nav a{color:inherit;text-decoration:none;padding:12px 10px;border-bottom:1px solid var(--line)}
+nav a[aria-current]{background:var(--red);color:white}
+article{border:1px solid var(--line);border-top:4px solid var(--red);padding:clamp(16px,3vw,34px);background:#fffcf6;min-width:0}
+h2{font-size:clamp(28px,4vw,44px);line-height:1.13;margin:0 0 12px}p{margin:10px 0 18px}
+.fields,.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:grid;align-content:start;gap:6px;font-size:14px;font-weight:600;min-width:0}
+input,select,button{font:inherit;padding:11px;border:1px solid var(--line);border-radius:3px;background:white;color:var(--ink);min-width:0}
+input,select{width:100%;height:46px}button{cursor:pointer;font-size:14px}button:disabled{opacity:.55;cursor:default}
+button:hover:enabled{border-color:var(--red)}:focus-visible{outline:3px solid #9a5c26;outline-offset:2px}
+fieldset{border:1px solid var(--line);margin:18px 0;padding:14px;min-width:0}legend{padding:0 6px}
+.row{margin:8px 0 15px}.row button{justify-self:start;padding:5px 10px}.result{border-left:4px solid var(--red);background:#f3eae4;padding:16px;margin-top:22px}
+.result strong{color:var(--red)}output{display:block;white-space:pre-line;margin:8px 0 12px}
+a{color:var(--red)}small{display:block;margin:12px 0;color:#665a50}footer{margin-top:30px;border-top:1px solid var(--ink);border-bottom:0}
+@media(max-width:740px){.layout{grid-template-columns:1fr;gap:16px}nav{display:grid;grid-template-columns:1fr 1fr}nav a{font-size:14px}.intro{margin-bottom:18px}}
+@media(max-width:480px){.fields,.row{grid-template-columns:1fr}header span{font-size:11px}}
+</style></head>
+<body><header><b>THE VISA FILES</b><span>by Sofia Chernakova</span></header>
+<main><h1>Visa Tools</h1><p class="intro">Калькуляторы для работы с визовым делом</p><div class="layout"><nav id="menu" aria-label="Калькуляторы"></nav><div id="panels"></div></div></main>
+<footer><span>THE VISA FILES Academy</span><span>Расчёты в вашем браузере</span></footer>
+<script>
+"use strict";
+const DAY=86400000;
+const names={trip:"Дни и ночи",schengen:"Шенген 90/180",dates:"Калькулятор дат",passport:"Срок паспорта",bio:"Биометрия",money:"Финансовое обеспечение"};
+const by=id=>document.getElementById(id);
+const fmt=d=>new Date(d*DAY).toLocaleDateString("ru-RU",{timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"});
+const rub=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+function need(condition,message){if(!condition)throw Error(message)}
+function dateField(id,label){return '<label>'+label+'<input id="'+id+'" type="date" min="0001-01-01" max="9999-12-31"></label>'}
+function numberField(id,label,min,step="1",value=""){
+ return '<label>'+label+'<input id="'+id+'" type="number" step="'+step+'" min="'+min+'" value="'+value+'"></label>';
+}
+function selectField(id,label,options){return '<label>'+label+'<select id="'+id+'">'+options.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join("")+'</select></label>'}
+function fields(...items){return '<div class="fields">'+items.join("")+'</div>'}
+function getDay(id){
+ const input=by(id);
+ need(input.value&&input.validity.valid,"Укажите корректные даты.");
+ return input.valueAsNumber/DAY;
+}
+function num(id){
+ const input=by(id);
+ need(input.value!==""&&input.validity.valid&&Number.isFinite(input.valueAsNumber),"Проверьте поле «"+input.parentElement.textContent.trim()+"».");
+ return input.valueAsNumber;
+}
+function period(a,b){need(b>=a,"Дата окончания должна совпадать с датой начала или быть позже.");return b-a+1}
+function checked(d){const y=new Date(d*DAY).getUTCFullYear();need(y>=1&&y<=9999,"Результат выходит за диапазон календаря.");return d}
+function months(day,n){
+ const d=new Date(day*DAY),original=d.getUTCDate();
+ d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);
+ const end=new Date(d);end.setUTCMonth(end.getUTCMonth()+1,0);
+ d.setUTCDate(Math.min(original,end.getUTCDate()));return checked(d.getTime()/DAY);
+}
+const descriptions={
+ trip:"Укажите даты выезда и возвращения. Оба дня входят в продолжительность поездки.",
+ schengen:"Добавьте краткосрочные пребывания до планируемого въезда. Дни въезда и выезда учитываются. Исключите периоды, разрешённые ВНЖ или визой D в выдавшей их стране. Расчёт проверяет только лимит 90/180.",
+ dates:"Прибавьте или вычтите календарный период. Если нужного числа в месяце нет, результатом будет последний день месяца.",
+ passport:"Сколько календарных дней останется до окончания паспорта на дату выезда и возвращения.",
+ bio:"Отсчёт 59 месяцев ведётся от первого внесения отпечатков в VIS. Если известен только день сдачи, используйте его как ориентир. Повторную сдачу могут запросить раньше.",
+ money:"Рекомендация THE VISA FILES для всей поездки. Введите суммы в рублях. Суточные задаёт специалист. Консульские требования проверяются отдельно."
+};
+const forms={
+ trip:fields(dateField("depart","Выезд"),dateField("return","Возвращение")),
+ schengen:'<fieldset><legend>Предыдущие поездки</legend><div id="history"></div><button type="button" id="add">Добавить поездку</button></fieldset>'+fields(dateField("entry","Планируемый въезд"),dateField("exit","Планируемый выезд"))+'<small><a href="https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/short-stay-calculator_en">Калькулятор Еврокомиссии</a></small>',
+ dates:fields(dateField("base","Исходная дата"),selectField("sign","Операция",[[1,"Прибавить"],[-1,"Вычесть"]]),numberField("amount","Количество",0),selectField("unit","Единица",[["days","Дни"],["months","Месяцы"],["years","Годы"]])),
+ passport:fields(dateField("valid","Паспорт действует до"),dateField("out","Выезд"),dateField("back","Возвращение")),
+ bio:fields(dateField("prints","Дата биометрии"),dateField("apply","Дата новой подачи"))+'<small><a href="https://eur-lex.europa.eu/eli/reg/2009/810/oj">Визовый кодекс ЕС, ст. 13</a></small>',
+ money:fields(numberField("adults","Взрослые",0,1,1),numberField("kids","Дети",0,1,0),numberField("duration","Дней в поездке",1),numberField("flights","Авиабилеты на всех, ₽",0,"0.01"),numberField("hotel","Проживание на всех, ₽",0,"0.01"),numberField("rateA","Суточные на взрослого, ₽",0,"0.01"),numberField("rateK","Суточные на ребёнка, ₽",0,"0.01"))
+};
+function merge(ranges){
+ const list=[];
+ for(const [a,b] of ranges.sort((x,y)=>x[0]-y[0])){
+  const last=list[list.length-1];
+  if(last&&a<=last[1]+1)last[1]=Math.max(last[1],b);
+  else list.push([a,b]);
+ }return list;
+}
+function used(ranges,end){
+ return ranges.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(end,b)-Math.max(end-179,a)+1),0);
+}
+function schengen(){
+ const start=getDay("entry"),end=getDay("exit");
+ const len=period(start,end),previous=[];
+ for(const row of by("history").children){
+  const [a,b]=Array.from(row.querySelectorAll("input"),i=>getDay(i.id));
+  period(a,b);need(b<start,"Предыдущая поездка должна закончиться до планируемого въезда.");previous.push([a,b]);
+ }
+ const past=merge(previous),before=used(past,start-1);
+ let first;
+ // На 91-й непрерывный день превышение неизбежно.
+ for(let d=start;d<=Math.min(end,start+90);d++){
+  if(used(past,d)+d-start+1>90){first=d;break;}
+ }
+ return 'Поездка '+fmt(start)+' — '+fmt(end)+' · дней: '+len+'\nНакануне въезда использовано: '+before+' из 90. Остаток на эту дату: '+Math.max(0,90-before)+'.\n'+(first===undefined?'По указанной истории поездка укладывается в лимит 90/180. На день выезда использовано: '+(used(past,end)+len)+' из 90.':'Первый день превышения в плане: '+fmt(first)+'. Допустимо дней подряд с указанного въезда: '+(first-start)+'.');
+}
+const calc={
+ trip(){const a=getDay("depart"),b=getDay("return"),n=period(a,b);return fmt(a)+" — "+fmt(b)+"\nДней: "+n+" · ночей: "+(n-1)},
+ schengen,
+ dates(){const a=getDay("base"),n=num("amount")*Number(by("sign").value),unit=by("unit").value;return "Расчётная дата: "+fmt(unit==="days"?checked(a+n):months(a,n*(unit==="years"?12:1)))},
+ passport(){const exp=getDay("valid"),a=getDay("out"),b=getDay("back");period(a,b);
+  const left=d=>exp<d?"срок истёк, дней с окончания: "+(d-exp):exp===d?"последний день действия":"дней до окончания: "+(exp-d);
+  return "Паспорт до "+fmt(exp)+"\nВыезд "+fmt(a)+" — "+left(a)+".\nВозвращение "+fmt(b)+" — "+left(b)+"."},
+ bio(){const a=getDay("prints"),limit=months(a,59);let s="Граница 59 месяцев: "+fmt(limit)+".";
+  if(by("apply").value||by("apply").validity.badInput){const b=getDay("apply");need(b>=a,"Дата новой подачи раньше биометрии.");s+="\nНа "+fmt(b)+(b<limit?" прошло менее 59 месяцев.":" срок в 59 месяцев уже достигнут.");}return s},
+ money(){const a=num("adults"),k=num("kids"),days=num("duration");need(a+k>0,"Укажите хотя бы одного путешественника.");
+  const fares=num("flights"),hotel=num("hotel"),ar=a?num("rateA"):0,kr=k?num("rateK"):0;
+  const adultDaily=a*days*ar,kidDaily=k*days*kr,total=fares+hotel+adultDaily+kidDaily+50000;
+  need(Number.isSafeInteger(Math.round(total*100)),"Сумма превышает диапазон расчёта.");
+  return "Рекомендуемый остаток на счёте: "+rub(total)+"\nАвиабилеты: "+rub(fares)+"\nПроживание: "+rub(hotel)+"\nСуточные взрослых: "+a+" × "+days+" × "+rub(ar)+" = "+rub(adultDaily)+"\nСуточные детей: "+k+" × "+days+" × "+rub(kr)+" = "+rub(kidDaily)+"\nНеснижаемый остаток на группу: "+rub(50000)+"\nПрактическая рекомендация THE VISA FILES.";
+ }
+};
+const panels=by("panels");
+for(const [id,title] of Object.entries(names)){
+ const a=document.createElement("a");a.href="#"+id;a.textContent=title;by("menu").append(a);
+ const p=document.createElement("article");p.id="panel-"+id;p.hidden=true;
+ p.innerHTML="<h2>"+title+"</h2><p>"+descriptions[id]+"</p>"+forms[id]+'<div class="result"><strong>Результат</strong><output aria-live="polite"></output><button type="button" class="copy" disabled>Скопировать результат</button><small role="status"></small></div>';panels.append(p);
+}
+let current,sequence=0;
+function refresh(){
+ const p=by("panel-"+current),output=p.querySelector("output"),button=p.querySelector(".copy");
+ p.querySelector("[role=status]").textContent="";
+ if(current==="money"){by("rateA").disabled=by("adults").value==="0";by("rateK").disabled=by("kids").value==="0";}
+ try{output.textContent=calc[current]();button.disabled=false}
+ catch(e){output.textContent=e.message;button.disabled=true}
+}
+function switchTool(){
+ const key=location.hash.slice(1);current=Object.hasOwn(names,key)?key:"trip";
+ for(const id of Object.keys(names))by("panel-"+id).hidden=id!==current;
+ for(const a of by("menu").children){if(a.hash==="#"+current)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
+ refresh();
+}
+by("add").onclick=()=>{
+ const id=++sequence,row=document.createElement("div");row.className="row";
+ row.innerHTML=dateField("a"+id,"Въезд (поездка "+id+")")+dateField("b"+id,"Выезд (поездка "+id+")")+'<button type="button">Удалить поездку</button>';
+ row.querySelector("button").onclick=()=>{row.remove();refresh();by("add").focus()};
+ by("history").append(row);row.querySelector("input").focus();refresh();
+};
+panels.addEventListener("input",refresh);
+panels.addEventListener("change",refresh);
+panels.addEventListener("click",async e=>{
+ if(!e.target.matches(".copy"))return;
+ const box=e.target.parentElement,output=box.querySelector("output"),status=box.querySelector("[role=status]");
+ try{await navigator.clipboard.writeText(names[current]+"\n"+output.textContent);status.textContent="Скопировано";}
+ catch{const range=document.createRange();range.selectNodeContents(output);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);status.textContent="Текст выделен. Выберите «Копировать» в меню устройства."}
+});
+window.addEventListener("hashchange",switchTool);switchTool();
+</script></body></html>
